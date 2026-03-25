@@ -17,6 +17,10 @@ contract CommodityUnitsUpgradeableHarness is CommodityUnitsUpgradeable {
     function burnUnitForTest(address from, uint256 amount, string memory unit) external returns (uint256 nativeAmount) {
         return _burnUnit(from, amount, unit);
     }
+
+    function rebaseForTest(bool reward) external {
+        _rebaseCalendarIfDue(reward);
+    }
 }
 
 contract CommodityUnitsUpgradeableTest is Test {
@@ -27,6 +31,7 @@ contract CommodityUnitsUpgradeableTest is Test {
     address private spender;
     address private minter;
     address private redeemer;
+    address private treasury;
 
     function setUp() public {
         admin = makeAddr("admin");
@@ -34,12 +39,22 @@ contract CommodityUnitsUpgradeableTest is Test {
         spender = makeAddr("spender");
         minter = makeAddr("minter");
         redeemer = makeAddr("redeemer");
+        treasury = makeAddr("treasury");
 
         CommodityUnitsUpgradeableHarness implementation = new CommodityUnitsUpgradeableHarness();
         ERC1967Proxy proxy = new ERC1967Proxy(
             address(implementation),
             abi.encodeWithSelector(
-                CommodityUnitsUpgradeable.initialize.selector, "Commodity Units", "CUNIT", admin
+                CommodityUnitsUpgradeable.initialize.selector,
+                "Commodity Units",
+                "CUNIT",
+                admin,
+                treasury,
+                100,
+                25,
+                10,
+                12,
+                10_000
             )
         );
         token = CommodityUnitsUpgradeableHarness(address(proxy));
@@ -52,6 +67,15 @@ contract CommodityUnitsUpgradeableTest is Test {
         assertEq(token.name(), "Commodity Units");
         assertEq(token.symbol(), "CUNIT");
         assertEq(token.decimals(), 6);
+        assertEq(token.scaleRay(), token.RAY());
+        assertEq(token.feeTreasury(), treasury);
+        assertEq(token.baseFeeBps(), 100);
+        assertEq(token.floorFeeBps(), 25);
+        assertEq(token.stepDownBps(), 10);
+        assertEq(token.stepMonths(), 12);
+        assertEq(token.callerRewardGrams(), 10_000);
+        assertEq(token.launchTime(), block.timestamp);
+        assertEq(token.lastRebaseTime(), block.timestamp);
     }
 
     function testAdminCanManageMinterAndRedeemerRoles() public {
@@ -80,6 +104,35 @@ contract CommodityUnitsUpgradeableTest is Test {
         vm.prank(holder);
         vm.expectRevert();
         token.addRedeemer(redeemer);
+    }
+
+    function testAdminCanUpdateFeeConfig() public {
+        address newTreasury = makeAddr("newTreasury");
+
+        vm.startPrank(admin);
+        token.setBaseFeeBps(90);
+        token.setFloorFeeBps(20);
+        token.setStepSchedule(5, 6);
+        token.setFeeTreasury(newTreasury);
+        token.setCallerRewardGrams(5_000);
+        vm.stopPrank();
+
+        assertEq(token.baseFeeBps(), 90);
+        assertEq(token.floorFeeBps(), 20);
+        assertEq(token.stepDownBps(), 5);
+        assertEq(token.stepMonths(), 6);
+        assertEq(token.feeTreasury(), newTreasury);
+        assertEq(token.callerRewardGrams(), 5_000);
+    }
+
+    function testCurrentFeeBpsStepsDownOverTime() public {
+        assertEq(token.currentFeeBps(), 100);
+
+        vm.warp(block.timestamp + 365 days);
+        assertEq(token.currentFeeBps(), 90);
+
+        vm.warp(block.timestamp + 365 days);
+        assertEq(token.currentFeeBps(), 80);
     }
 
     function testSupportsHistoricalUnits() public {
@@ -115,6 +168,20 @@ contract CommodityUnitsUpgradeableTest is Test {
         assertEq(token.balanceOfUnit(holder, "g"), 987_654_321);
         assertEq(token.balanceOfUnit(holder, "kg"), 987_654);
         assertEq(token.balanceOfUnit(holder, "oz"), 31_753_823_771);
+    }
+
+    function testMonthsDueAndNextRebaseBoundary() public {
+        (uint256 nextBoundary, bool alreadyDue) = token.nextRebaseBoundary();
+        assertFalse(alreadyDue);
+        assertEq(token.monthsDue(), 0);
+        assertGt(nextBoundary, block.timestamp);
+
+        vm.warp(nextBoundary + 1);
+
+        (uint256 currentBoundary, bool isDue) = token.nextRebaseBoundary();
+        assertTrue(isDue);
+        assertEq(token.monthsDue(), 1);
+        assertEq(currentBoundary, nextBoundary);
     }
 
     function testMintAndBurnUnitHelpersUseStableConversion() public {
@@ -178,5 +245,114 @@ contract CommodityUnitsUpgradeableTest is Test {
 
         vm.expectRevert();
         token.burn(holder, 1, "g");
+    }
+
+    function testManualRebaseEntryPointUpdatesScaleAndTimestamp() public {
+        token.mintForTest(holder, 1_000_000);
+
+        uint256 initialScale = token.scaleRay();
+        uint256 initialBoundary = _monthStart(block.timestamp);
+        uint256 nextBoundary = _addMonths(initialBoundary, 1);
+
+        vm.warp(nextBoundary + 1);
+        token.rebaseCalendarIfDue();
+
+        assertGt(token.scaleRay(), initialScale);
+        assertEq(token.lastRebaseTime(), nextBoundary);
+    }
+
+    function testTransferTriggersRebaseWhenMonthIsDue() public {
+        token.mintForTest(holder, 1_000_000);
+
+        uint256 initialScale = token.scaleRay();
+        uint256 initialBoundary = _monthStart(block.timestamp);
+        uint256 nextBoundary = _addMonths(initialBoundary, 1);
+
+        vm.warp(nextBoundary + 1);
+        vm.prank(holder);
+        token.transfer(spender, 1);
+
+        assertGt(token.scaleRay(), initialScale);
+        assertEq(token.lastRebaseTime(), nextBoundary);
+    }
+
+    function testRebaseAppliesHistoricalMonthlyFeeProgression() public {
+        vm.warp(1_704_132_800); // 2024-01-15 00:00:00 UTC
+
+        CommodityUnitsUpgradeableHarness implementation = new CommodityUnitsUpgradeableHarness();
+        ERC1967Proxy proxy = new ERC1967Proxy(
+            address(implementation),
+            abi.encodeWithSelector(
+                CommodityUnitsUpgradeable.initialize.selector,
+                "Commodity Units",
+                "CUNIT",
+                admin,
+                treasury,
+                100,
+                97,
+                1,
+                1,
+                0
+            )
+        );
+        CommodityUnitsUpgradeableHarness rebaseToken = CommodityUnitsUpgradeableHarness(address(proxy));
+
+        rebaseToken.mintForTest(holder, 1_000_000);
+
+        vm.warp(1_712_059_200); // 2024-04-15 00:00:00 UTC
+        rebaseToken.rebaseForTest(false);
+
+        uint256 expectedScale = rebaseToken.RAY();
+        expectedScale = _rebaseScale(expectedScale, 99);
+        expectedScale = _rebaseScale(expectedScale, 98);
+        expectedScale = _rebaseScale(expectedScale, 97);
+
+        assertEq(rebaseToken.scaleRay(), expectedScale);
+    }
+
+    function _rebaseScale(uint256 oldScale, uint256 feeBps) private pure returns (uint256) {
+        uint256 denominator = 10000 - feeBps;
+        return (oldScale * 10000 + denominator - 1) / denominator;
+    }
+
+    function _monthStart(uint256 timestamp) private pure returns (uint256) {
+        uint256 daysSinceEpoch = timestamp / 1 days;
+        (uint256 year, uint256 month,) = _daysToDate(daysSinceEpoch);
+        return _daysFromDate(year, month, 1) * 1 days;
+    }
+
+    function _addMonths(uint256 timestamp, uint256 monthsToAdd) private pure returns (uint256) {
+        (uint256 year, uint256 month,) = _daysToDate(timestamp / 1 days);
+        uint256 totalMonths = year * 12 + (month - 1) + monthsToAdd;
+        uint256 nextYear = totalMonths / 12;
+        uint256 nextMonth = totalMonths % 12 + 1;
+        return _daysFromDate(nextYear, nextMonth, 1) * 1 days;
+    }
+
+    function _daysToDate(uint256 daysSinceEpoch) private pure returns (uint256 year, uint256 month, uint256 day) {
+        int256 __days = int256(daysSinceEpoch);
+        int256 l = __days + 68569 + 2440588;
+        int256 n = 4 * l / 146097;
+        l = l - (146097 * n + 3) / 4;
+        int256 _year = 4000 * (l + 1) / 1461001;
+        l = l - 1461 * _year / 4 + 31;
+        int256 _month = 80 * l / 2447;
+        int256 _day = l - 2447 * _month / 80;
+        l = _month / 11;
+        _month = _month + 2 - 12 * l;
+        _year = 100 * (n - 49) + _year + l;
+        year = uint256(_year);
+        month = uint256(_month);
+        day = uint256(_day);
+    }
+
+    function _daysFromDate(uint256 year, uint256 month, uint256 day) private pure returns (uint256 daysSinceEpoch) {
+        int256 _year = int256(year);
+        int256 _month = int256(month);
+        int256 _day = int256(day);
+        int256 __days = _day - 32075 + 1461 * (_year + 4800 + (_month - 14) / 12) / 4
+            + 367 * (_month - 2 - ((_month - 14) / 12) * 12) / 12
+            - 3 * ((_year + 4900 + (_month - 14) / 12) / 100) / 4 - 2440588;
+        daysSinceEpoch = uint256(__days);
     }
 }
