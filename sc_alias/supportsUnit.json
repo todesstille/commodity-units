@@ -1,0 +1,44 @@
+{
+  "name": "supportsUnit",
+  "transport": "JSON-RPC 2.0",
+  "request": {
+    "method": "POST",
+    "url": "{{ENVIRONMENT}}",
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "jsonrpc": "2.0",
+      "method": "xcb_call",
+      "params": [
+        {
+          "to": "{{contractAddress}}",
+          "data": "{{supportsUnitCalldata}}"
+        },
+        "latest"
+      ],
+      "id": 1
+    }
+  },
+  "contractCall": {
+    "signature": "supportsUnit(string)",
+    "selector": "0x7699d01c",
+    "stateMutability": "view",
+    "inputs": [
+      {
+        "name": "unit",
+        "type": "string",
+        "example": "units"
+      }
+    ],
+    "outputs": [
+      {
+        "type": "bool"
+      }
+    ],
+    "notes": [
+      "Use this with xcb_call against a CRC20Alias-compatible contract.",
+      "supportsUnitCalldata should be the ABI-encoded calldata for supportsUnit(string)."
+    ]
+  }
+}

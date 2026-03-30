@@ -54,7 +54,18 @@ Address derivation model:
 RPC model:
 - Core RPC uses `xcb_*` methods (example: `xcb_getBalance`), not `eth_*`.
 
-## 2) Core OpenZeppelin Compatibility (Project-Independent)
+## 2) Network Endpoints (Project-Independent)
+
+Known node endpoints:
+- Devin RPC: `https://xcbapi.corecoin.cc/`
+- Devin RPC: `https://xcbapi-devin.coreblockchain.net/`
+- Devin archive RPC: `https://xcbapi-arch-devin.coreblockchain.net/`
+- Devin archive WS: `https://xcbws-arch-devin.coreblockchain.net/` (may not work)
+- Mainnet RPC: `https://xcbapi.coreblockchain.net/`
+- Mainnet archive RPC: `https://xcbapi-arch-mainnet.coreblockchain.net/`
+- Mainnet archive WS: `https://xcbws-arch-mainnet.coreblockchain.net/` (may not work)
+
+## 3) Core OpenZeppelin Compatibility (Project-Independent)
 
 Core naming and library compatibility:
 - OpenZeppelin `ECDSA` corresponds to `EDDSA` in this ecosystem.
@@ -85,7 +96,7 @@ Common selector differences (SHA3-256 based):
 - ERC1271 `isValidSignature(bytes32,bytes)` selector: `0x95f9a59b`
 - ERC165 `supportsInterface(bytes4)` selector: `0x80ada41b`
 
-## 3) Foxar / Spark Tooling (Project-Independent)
+## 4) Foxar / Spark Tooling (Project-Independent)
 
 Tooling mapping:
 - `forge` -> `spark`
@@ -100,24 +111,32 @@ Foxar source of truth (for local debugging instead of web search):
 
 Network profiles (recommended explicit config):
 - Do not rely on implicit defaults; select a profile and pass explicit flags/env.
+- Node endpoints are listed in `## 2) Network Endpoints`.
 - Devin:
   - address prefix: `ab...`
   - rpc: `https://xcbapi.corecoin.cc/`
   - network id: `3`
 - Mainnet:
   - address prefix: `cb...`
-  - rpc: mainnet RPC endpoint for your environment
-  - network id: query via `probe network-id --rpc-url <mainnet-rpc>`
+  - rpc: `https://xcbapi.coreblockchain.net/`
+  - network id: `1`
 
 Address prefix validation:
 - All addresses in one run must match selected network prefix.
 - Devin runs use `ab...`; mainnet runs use `cb...`.
 - Prefix mismatch should be treated as configuration error first.
 
+Known `probe send` quirk:
+- In this foxar build, `probe send` may incorrectly fall back to `Private(1337)` unless `FOXAR_NETWORK_ID` is set explicitly.
+- `--wallet-network mainnet|devin` alone may be insufficient for `probe send`.
+- Prefer:
+  - `FOXAR_NETWORK_ID=mainnet probe send ...`
+  - `FOXAR_NETWORK_ID=devin probe send ...`
+
 Devin faucet flow (native XCB):
 - Generate Devin-compatible keypair: `probe wallet new --network devin`.
 - Faucet endpoint: `POST https://api.devin.energy/api/claim` as multipart form.
-- Field: `address` (Devin-prefixed, no `0x`).
+- Field: `address` (Devin-prefixed, no `0x`; this rule applies to the faucet request only).
 - Verify funds: `probe rpc --rpc-url https://xcbapi.corecoin.cc/ xcb_getBalance ab<address> latest`.
 
 Spark deploy/script guidance:

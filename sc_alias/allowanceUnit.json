@@ -1,0 +1,54 @@
+{
+  "name": "allowanceUnit",
+  "transport": "JSON-RPC 2.0",
+  "request": {
+    "method": "POST",
+    "url": "{{ENVIRONMENT}}",
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "jsonrpc": "2.0",
+      "method": "xcb_call",
+      "params": [
+        {
+          "to": "{{contractAddress}}",
+          "data": "{{allowanceUnitCalldata}}"
+        },
+        "latest"
+      ],
+      "id": 1
+    }
+  },
+  "contractCall": {
+    "signature": "allowanceUnit(address,address,string)",
+    "selector": "0x2baa2fe1",
+    "stateMutability": "view",
+    "inputs": [
+      {
+        "name": "owner",
+        "type": "address",
+        "example": "0xab367675013543adc5fb366a8c0081bc93ee1b66a38d"
+      },
+      {
+        "name": "spender",
+        "type": "address",
+        "example": "0xab367675013543adc5fb366a8c0081bc93ee1b66a38d"
+      },
+      {
+        "name": "unit",
+        "type": "string",
+        "example": "kg"
+      }
+    ],
+    "outputs": [
+      {
+        "type": "uint256"
+      }
+    ],
+    "notes": [
+      "Use this with xcb_call against a CRC20Alias-compatible contract.",
+      "allowanceUnitCalldata should be the ABI-encoded calldata for allowanceUnit(address,address,string)."
+    ]
+  }
+}

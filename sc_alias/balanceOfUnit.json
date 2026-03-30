@@ -1,0 +1,49 @@
+{
+  "name": "balanceOfUnit",
+  "transport": "JSON-RPC 2.0",
+  "request": {
+    "method": "POST",
+    "url": "{{ENVIRONMENT}}",
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "jsonrpc": "2.0",
+      "method": "xcb_call",
+      "params": [
+        {
+          "to": "{{contractAddress}}",
+          "data": "{{balanceOfUnitCalldata}}"
+        },
+        "latest"
+      ],
+      "id": 1
+    }
+  },
+  "contractCall": {
+    "signature": "balanceOfUnit(address,string)",
+    "selector": "0xa81abaa1",
+    "stateMutability": "view",
+    "inputs": [
+      {
+        "name": "account",
+        "type": "address",
+        "example": "0xab367675013543adc5fb366a8c0081bc93ee1b66a38d"
+      },
+      {
+        "name": "unit",
+        "type": "string",
+        "example": "g"
+      }
+    ],
+    "outputs": [
+      {
+        "type": "uint256"
+      }
+    ],
+    "notes": [
+      "Use this with xcb_call against a CRC20Alias-compatible contract.",
+      "balanceOfUnitCalldata should be the ABI-encoded calldata for balanceOfUnit(address,string)."
+    ]
+  }
+}

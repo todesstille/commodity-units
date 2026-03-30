@@ -1,0 +1,44 @@
+{
+  "name": "totalSupplyUnit",
+  "transport": "JSON-RPC 2.0",
+  "request": {
+    "method": "POST",
+    "url": "{{ENVIRONMENT}}",
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "jsonrpc": "2.0",
+      "method": "xcb_call",
+      "params": [
+        {
+          "to": "{{contractAddress}}",
+          "data": "{{totalSupplyUnitCalldata}}"
+        },
+        "latest"
+      ],
+      "id": 1
+    }
+  },
+  "contractCall": {
+    "signature": "totalSupplyUnit(string)",
+    "selector": "0xf27a69d4",
+    "stateMutability": "view",
+    "inputs": [
+      {
+        "name": "unit",
+        "type": "string",
+        "example": "units"
+      }
+    ],
+    "outputs": [
+      {
+        "type": "uint256"
+      }
+    ],
+    "notes": [
+      "Use this with xcb_call against a CRC20Alias-compatible contract.",
+      "totalSupplyUnitCalldata should be the ABI-encoded calldata for totalSupplyUnit(string)."
+    ]
+  }
+}
