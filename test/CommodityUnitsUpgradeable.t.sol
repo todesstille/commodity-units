@@ -149,6 +149,24 @@ contract CommodityUnitsUpgradeableTest is Test {
         assertFalse(token.supportsUnit("stone"));
     }
 
+    function testSupportedUnitsAndPreferredUnit() public {
+        string[] memory units = token.supportedUnits();
+
+        assertEq(units.length, 10);
+        assertEq(units[0], "units");
+        assertEq(units[1], "g");
+        assertEq(units[2], "gram");
+        assertEq(units[3], "grams");
+        assertEq(units[4], "oz");
+        assertEq(units[5], "ounce");
+        assertEq(units[6], "ounces");
+        assertEq(units[7], "kg");
+        assertEq(units[8], "kilogram");
+        assertEq(units[9], "kilograms");
+
+        assertEq(token.preferredUnit(), "gram");
+    }
+
     function testFixedRateConversions() public {
         token.mintForTest(holder, 987_654_321);
 

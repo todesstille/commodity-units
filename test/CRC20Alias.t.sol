@@ -33,8 +33,25 @@ contract CRC20AliasMock is CRC20Alias {
         _mint(to, amount);
     }
 
+    function _additionalUnits() internal view virtual override returns (string[] memory units) {
+        units = new string[](9);
+        units[0] = "g";
+        units[1] = "gram";
+        units[2] = "grams";
+        units[3] = "kg";
+        units[4] = "kilogram";
+        units[5] = "kilograms";
+        units[6] = "oz";
+        units[7] = "ounce";
+        units[8] = "ounces";
+    }
+
+    function _preferredUnit() internal view virtual override returns (string memory unit) {
+        return "g";
+    }
+
     function _supportsAdditionalUnit(string memory unit) internal view virtual override returns (bool) {
-        return _isNativeUnit(unit) || _unitKind(unit) != 0;
+        return _unitKind(unit) != 0;
     }
 
     function _unitsForAmount(uint256 amount, string memory unit) internal view virtual override returns (uint256 units) {
@@ -116,8 +133,25 @@ contract CRC20AliasPermitMock is CRC20AliasPermit {
         _mint(to, amount);
     }
 
+    function _additionalUnits() internal view virtual override returns (string[] memory units) {
+        units = new string[](9);
+        units[0] = "g";
+        units[1] = "gram";
+        units[2] = "grams";
+        units[3] = "kg";
+        units[4] = "kilogram";
+        units[5] = "kilograms";
+        units[6] = "oz";
+        units[7] = "ounce";
+        units[8] = "ounces";
+    }
+
+    function _preferredUnit() internal view virtual override returns (string memory unit) {
+        return "g";
+    }
+
     function _supportsAdditionalUnit(string memory unit) internal view virtual override returns (bool) {
-        return _isNativeUnit(unit) || _unitKind(unit) != 0;
+        return _unitKind(unit) != 0;
     }
 
     function _unitsForAmount(uint256 amount, string memory unit) internal view virtual override returns (uint256 units) {

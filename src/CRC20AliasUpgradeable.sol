@@ -34,6 +34,20 @@ abstract contract CRC20AliasUpgradeable is Initializable, CRC20Upgradeable {
         return _isNativeUnit(unit) || _supportsAdditionalUnit(unit);
     }
 
+    function supportedUnits() public view virtual returns (string[] memory units) {
+        string[] memory additionalUnits = _additionalUnits();
+        units = new string[](additionalUnits.length + 1);
+        units[0] = "units";
+
+        for (uint256 i = 0; i < additionalUnits.length; ++i) {
+            units[i + 1] = additionalUnits[i];
+        }
+    }
+
+    function preferredUnit() public view virtual returns (string memory unit) {
+        return _preferredUnit();
+    }
+
     function amountForUnits(uint256 units, string memory unit) public view virtual returns (uint256 amount) {
         if (_isNativeUnit(unit)) {
             return units;
@@ -108,6 +122,10 @@ abstract contract CRC20AliasUpgradeable is Initializable, CRC20Upgradeable {
     function _isNativeUnit(string memory unit) internal pure returns (bool) {
         return keccak256(bytes(unit)) == _NATIVE_UNIT_HASH;
     }
+
+    function _additionalUnits() internal view virtual returns (string[] memory units);
+
+    function _preferredUnit() internal view virtual returns (string memory unit);
 
     function _supportsAdditionalUnit(string memory unit) internal view virtual returns (bool);
 

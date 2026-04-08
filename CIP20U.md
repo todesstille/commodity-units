@@ -16,6 +16,7 @@ The extension is designed to preserve full compatibility with canonical CIP-20 b
 The core standardizes:
 
 * discovery of supported unit names;
+* enumeration of supported unit names and discovery of a recommended default unit;
 * conversion between native units and a named unit representation;
 * read aliases for balances, total supply, and allowances;
 * write aliases for transfers, transferFrom, and approvals;
@@ -87,17 +88,27 @@ As a result, one contract may support a unit name that another contract does not
 
 ### Discovery
 
-This proposal standardizes a single discovery function:
+This proposal standardizes the following discovery functions:
 
 ```solidity
 function supportsUnit(string calldata unit) external view returns (bool);
+function supportedUnits() external view returns (string[] memory units);
+function preferredUnit() external view returns (string memory unit);
 ```
 
 Requirements:
 
 * `supportsUnit("units")` MUST return `true`.
-* For any other unit string, the function MUST return whether that unit is supported by the contract.
-* This proposal does not define an on-chain unit enumerator.
+* `supportedUnits()` MUST return an array containing every supported unit string exactly once.
+* `supportedUnits()` MUST contain `"units"`.
+* For each element `u` returned by `supportedUnits()`, `supportsUnit(u)` MUST return `true`.
+* For any unit string `u` such that `supportsUnit(u)` returns `true`, `u` MUST appear in the array returned by `supportedUnits()`.
+* The ordering of the array returned by `supportedUnits()` is not significant.
+* `preferredUnit()` MUST return a supported unit string.
+* `preferredUnit()` is the recommended default display or integration unit exposed by the token.
+* `preferredUnit()` MAY return `"units"`.
+* Once a unit has been reported as supported by `supportsUnit(u) == true` or included in `supportedUnits()`, that unit MUST continue to be reported as supported and MUST continue to appear in `supportedUnits()` thereafter.
+* The value returned by `preferredUnit()` MUST NOT change over time.
 * Functions such as `recognizedUnits`, `unitCount`, `unitAt`, or similar are not part of this proposal.
 
 ### Conversion Core
@@ -153,6 +164,8 @@ The only normative requirement is: **unsupported unit => MUST revert**.
 ```solidity
 interface ICIP20U {
     function supportsUnit(string calldata unit) external view returns (bool);
+    function supportedUnits() external view returns (string[] memory units);
+    function preferredUnit() external view returns (string memory unit);
 
     function amountForUnits(uint256 units, string calldata unit) external view returns (uint256 amount);
     function unitsForAmount(uint256 amount, string calldata unit) external view returns (uint256 units);
@@ -402,6 +415,8 @@ That separation is necessary for compatibility and composability:
 
 The proposal standardizes only one mandatory unit, `"units"`, in order to avoid freezing domain-specific vocabulary into the base standard. That keeps the extension general enough for commodity-backed tokens, indexed tokens, shares tokens, vault-like systems, and other custom unit systems.
 
+At the same time, the proposal standardizes explicit discovery of the full supported unit set and of a recommended default unit. This improves wallet and application interoperability without imposing any vocabulary beyond `"units"`. The supported unit set is monotonic: implementations may add newly supported units over time, but they may not stop reporting a unit once it has been reported as supported.
+
 The proposal keeps the core interface intentionally small and does not require canonical permit, mint, or burn functionality. Those operations are described as optional extensions because many CIP-20 tokens do not expose them, while others do and still benefit from unit-aware wrappers.
 
 The proposal also standardizes deterministic rounding. Rounding up when converting from unit amount to native units ensures the canonical execution is large enough to satisfy the user-declared unit amount under the current conversion state. Rounding down when converting from native units to a unit amount prevents over-reporting.
@@ -412,6 +427,7 @@ Implementers and integrators should account for the following:
 
 * Alternative-unit values may be time-sensitive if the conversion model depends on a mutable global scale or rate.
 * A previously quoted `balanceOfUnit`, `totalSupplyUnit`, or `allowanceUnit` value may become stale before later use.
+* Integrators MAY cache `preferredUnit()` as a stable default unit, but they MUST NOT assume that any unit other than `"units"` is portable across contracts.
 * `allowanceUnit` is not a balance-aware spendability check and MUST NOT be interpreted as the currently executable transfer size.
 * Unsupported units revert, so callers should not assume a default `0` or `false` behavior.
 * If `permitUnit` is implemented, a signed `permitUnit` intent may resolve to a different native-unit allowance depending on when it is executed.

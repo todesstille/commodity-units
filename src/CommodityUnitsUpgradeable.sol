@@ -248,6 +248,23 @@ contract CommodityUnitsUpgradeable is
 
     function _authorizeUpgrade(address newImplementation) internal virtual override onlyRole(DEFAULT_ADMIN_ROLE) {}
 
+    function _additionalUnits() internal view virtual override returns (string[] memory units) {
+        units = new string[](9);
+        units[0] = "g";
+        units[1] = "gram";
+        units[2] = "grams";
+        units[3] = "oz";
+        units[4] = "ounce";
+        units[5] = "ounces";
+        units[6] = "kg";
+        units[7] = "kilogram";
+        units[8] = "kilograms";
+    }
+
+    function _preferredUnit() internal view virtual override returns (string memory unit) {
+        return "gram";
+    }
+
     function _supportsAdditionalUnit(string memory unit) internal view virtual override returns (bool) {
         bytes32 unitHash = keccak256(bytes(unit));
 
